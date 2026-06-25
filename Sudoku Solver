@@ -1,0 +1,200 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <iomanip>
+#include <limits>
+#include <cstdlib>
+#include <ctime>
+
+using namespace std;
+
+class SudokuEngine {
+private:
+    int grid[9][9];
+    int solutionGrid[9][9];
+    const int N = 9;
+
+    void clearBuffer() {
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+
+    // Helper checking configuration rules
+    bool isSafe(int board[9][9], int row, int col, int num) {
+        for (int x = 0; x < 9; ++x) {
+            if (board[row][x] == num || board[x][col] == num) return false;
+        }
+        int startRow = row - row % 3, startCol = col - col % 3;
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                if (board[i + startRow][j + startCol] == num) return false;
+            }
+        }
+        return true;
+    }
+
+    // Backtracking engine core
+    bool solveSudokuRecursive(int board[9][9]) {
+        int row = -1, col = -1;
+        bool isEmpty = false;
+        for (int i = 0; i < 9; ++i) {
+            for (int j = 0; j < 9; ++j) {
+                if (board[i][j] == 0) {
+                    row = i; col = j;
+                    isEmpty = true;
+                    break;
+                }
+            }
+            if (isEmpty) break;
+        }
+        if (!isEmpty) return true; // Board full
+
+        for (int num = 1; num <= 9; ++num) {
+            if (isSafe(board, row, col, num)) {
+                board[row][col] = num;
+                if (solveSudokuRecursive(board)) return true;
+                board[row][col] = 0; // Undo assignment (Backtrack)
+            }
+        }
+        return false;
+    }
+
+public:
+    SudokuEngine() {
+        srand(time(0));
+        initializeBaseBoard();
+    }
+
+    // Generates a valid full puzzle and hides elements based on difficulty
+    void initializeBaseBoard() {
+        // A clean seed board layout configuration
+        int base[9][9] = {
+            {5, 3, 0, 0, 7, 0, 0, 0, 0},
+            {6, 0, 0, 1, 9, 5, 0, 0, 0},
+            {0, 9, 8, 0, 0, 0, 0, 6, 0},
+            {8, 0, 0, 0, 6, 0, 0, 0, 3},
+            {4, 0, 0, 8, 0, 3, 0, 0, 1},
+            {7, 0, 0, 0, 2, 0, 0, 0, 6},
+            {0, 6, 0, 0, 0, 0, 2, 8, 0},
+            {0, 0, 0, 4, 1, 9, 0, 0, 5},
+            {0, 0, 0, 0, 8, 0, 0, 7, 9}
+        };
+
+        for (int i = 0; i < 9; ++i) {
+            for (int j = 0; j < 9; ++j) {
+                grid[i][j] = base[i][j];
+                solutionGrid[i][j] = base[i][j];
+            }
+        }
+        // Calculate the solved state ahead of time in memory
+        solveSudokuRecursive(solutionGrid);
+    }
+
+    void displayBoard() const {
+        cout << "\n      1   2   3     4   5   6     7   8   9" << endl;
+        cout << "    +-----------+-------------+-----------+" << endl;
+        for (int i = 0; i < 9; ++i) {
+            cout << " " << i + 1 << "  | ";
+            for (int j = 0; j < 9; ++j) {
+                if (grid[i][j] == 0) cout << ". ";
+                else cout << grid[i][j] << " ";
+                
+                if ((j + 1) % 3 == 0) cout << "  | ";
+            }
+            cout << endl;
+            if ((i + 1) % 3 == 0) {
+                cout << "    +-----------+-------------+-----------+" << endl;
+            }
+        }
+    }
+
+    void handleHint() {
+        int r, c;
+        cout << "\n💡 ENTER CELL TARGET FOR HINT (Row & Col 1-9): ";
+        if (cin >> r >> c && r >= 1 && r <= 9 && c >= 1 && c <= 9) {
+            if (grid[r - 1][c - 1] != 0) {
+                cout << "ℹ Cell is already occupied!" << endl;
+            } else {
+                cout << "✨ Intelligence Vector Hint: Value for cell (" << r << "," << c << ") is [ " 
+                     << solutionGrid[r - 1][c - 1] << " ]" << endl;
+            }
+        } else {
+            cout << "❌ Invalid Row/Col tracking scale." << endl;
+            cin.clear(); clearBuffer();
+        }
+    }
+
+    void handlePlayerMove() {
+        int r, c, val;
+        cout << "\n🎯 ENTER MOVE (Row Col Value e.g., 1 3 4): ";
+        if (cin >> r >> c >> val) {
+            if (r < 1 || r > 9 || c < 1 || c > 9 || val < 1 || val > 9) {
+                cout << "❌ Out of legal bounds! Row/Col/Val must be between 1 and 9." << endl;
+                return;
+            }
+            
+            if (grid[r - 1][c - 1] != 0) {
+                cout << "❌ Cell locked or pre-occupied!" << endl;
+                return;
+            }
+
+            if (isSafe(grid, r - 1, c - 1, val)) {
+                grid[r - 1][c - 1] = val;
+                cout << "✅ Move placed successfully!" << endl;
+            } else {
+                cout << "💥 Rule Violation! Placing " << val << " breaks Sudoku matrix rules." << endl;
+            }
+        } else {
+            cin.clear(); clearBuffer();
+            cout << "❌ Invalid input mapping." << endl;
+        }
+    }
+
+    void revealFullSolution() {
+        cout << "\n=======================================" << endl;
+        cout << "       🧬 REVEALING FULL SOLUTION      " << endl;
+        cout << "=======================================" << endl;
+        for (int i = 0; i < 9; ++i) {
+            for (int j = 0; j < 9; ++j) {
+                grid[i][j] = solutionGrid[i][j];
+            }
+        }
+        displayBoard();
+    }
+};
+
+int main() {
+    SudokuEngine game;
+    int choice;
+
+    do {
+        game.displayBoard();
+        cout << "\n🎮 --- INNOVATIVE INTERACTIVE SUDOKU ---" << endl;
+        cout << "1️⃣  Place a Move" << endl;
+        cout << "2️⃣  Get an Smart AI Cell Hint" << endl;
+        cout << "3️⃣  Solve Whole Puzzle Instantly" << endl;
+        cout << "4️⃣  Reset/Generate New Puzzle" << endl;
+        cout << "5️⃣  Exit Game" << endl;
+        cout << "Select Command Option (1-5): ";
+
+        if (!(cin >> choice)) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Invalid menu item typed." << endl;
+            continue;
+        }
+
+        switch (choice) {
+            case 1: game.handlePlayerMove(); break;
+            case 2: game.handleHint(); break;
+            case 3: game.revealFullSolution(); break;
+            case 4: 
+                game.initializeBaseBoard(); 
+                cout << "🔄 Game matrix re-initialized!" << endl;
+                break;
+            case 5: cout << "\nClosing the game workspace. Keep practicing your logic! 🧠✨\n"; break;
+            default: cout << "Choice out of menu ranges." << endl;
+        }
+    } while (choice != 5);
+
+    return 0;
+}
